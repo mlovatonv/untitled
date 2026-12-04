@@ -1,9 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
-import { api, dateFmt, money } from '../lib'
-import { PriorityList } from '../tasks'
+import { api, money } from '../lib'
 import { Empty, EyeToggle, Progress, useHidden } from '../ui'
+
+const MY_PRIORITIES = [
+  { title: 'Salud física y mental', desc: 'Sentirte estable, descansar y recuperar energía.' },
+  { title: 'Vivienda e independencia', desc: 'Tener un espacio seguro, privado y bajo tu control.' },
+  { title: 'Estabilidad económica', desc: 'Garantizar tus ingresos y cubrir tus necesidades.' },
+  { title: 'Hábitos y rutinas', desc: 'Construir una vida cotidiana predecible.' },
+  { title: 'Relaciones personales', desc: 'Establecer límites y cultivar vínculos saludables.' },
+  { title: 'Crecimiento profesional', desc: 'Desarrollar proyectos y alcanzar nuevas metas.' },
+  { title: 'Propósito personal', desc: 'Descubrir qué vida realmente quieres vivir.' },
+]
+const PRIO_COLORS = ['#5b8a72', '#6f9382', '#7fa396', '#8aa3b5', '#8f93b8', '#9d95bd', '#b0a1bf']
 
 export default function Dashboard() {
   const { data: d } = useQuery({
@@ -49,8 +58,14 @@ export default function Dashboard() {
               <div className="stat">
                 {rw.simple == null ? '—' : (Number(rw.simple) / 12).toFixed(1)} <span className="small muted">años</span>
               </div>
-              <div className="muted small">{rw.simple ?? '—'} meses</div>
-              <div className="small">{rw.withYield === null ? (rw.simple == null ? '' : 'Con rendimientos: el rendimiento cubre el presupuesto') : `Con rendimientos: ${rw.withYield} meses`}</div>
+              <div className="muted small">{rw.simple ?? '—'} meses sin rendimientos</div>
+              <div className="small">
+                {rw.withYield === null
+                  ? rw.simple == null
+                    ? ''
+                    : 'Con rendimientos: el rendimiento cubre el presupuesto'
+                  : `Con rendimientos: ${(rw.withYield / 12).toFixed(1)} años (${rw.withYield} meses)`}
+              </div>
               <div className="muted small">Presupuesto: {money(f.budget.totalBudget)}/mes</div>
             </>
           )}
@@ -77,83 +92,20 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid g2">
-        <div className="panel">
-          <header>
-            <h2>Prioridades</h2>
-            <Link to="/priorities" className="small">
-              Ver todas
-            </Link>
-          </header>
-          <PriorityList limit={8} />
-        </div>
-        <div className="panel">
-          <header>
-            <h2>Próximas tareas</h2>
-          </header>
-          {d.upcoming.length === 0 && <Empty>Sin tareas con fecha límite.</Empty>}
-          {d.upcoming.map((t: any) => (
-            <div key={t.id} className="item">
-              <span className="tag">{dateFmt(t.dueDate)}</span>
-              <span className="grow ellipsis">{t.title}</span>
-              {t.category && <span className="tag">{t.category.name}</span>}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid g3">
-        <div className="panel">
-          <header>
-            <h2>Metas activas</h2>
-            <Link to="/areas" className="small">
-              Áreas
-            </Link>
-          </header>
-          {d.goalsByCategory.map((c: any) => (
-            <div key={c.id} style={{ marginBottom: 6 }}>
-              <div className="row small">
-                <span className="grow">{c.name}</span>
-                <span className="muted">
-                  {c.active} · {c.avgProgress}%
-                </span>
+      <div className="panel">
+        <header>
+          <h2>Mis prioridades</h2>
+        </header>
+        <div className="stack" style={{ gap: 10 }}>
+          {MY_PRIORITIES.map((p, i) => (
+            <div key={p.title} className="row" style={{ gap: 12 }}>
+              <div className="prio-num" style={{ background: PRIO_COLORS[i] }}>
+                {String(i + 1).padStart(2, '0')}
               </div>
-              <Progress value={c.avgProgress} />
-            </div>
-          ))}
-        </div>
-        <div className="panel">
-          <header>
-            <h2>Proyectos activos</h2>
-            <Link to="/projects" className="small">
-              Ver
-            </Link>
-          </header>
-          {d.projects.length === 0 && <Empty>Sin proyectos activos.</Empty>}
-          {d.projects.map((p: any) => (
-            <Link key={p.id} to={`/projects/${p.id}`} className="item">
-              <span className="grow">{p.name}</span>
-              <span className="tag">{p.open} abiertas</span>
-            </Link>
-          ))}
-        </div>
-        <div className="panel">
-          <header>
-            <h2>Rutinas esenciales</h2>
-            <Link to="/routines" className="small">
-              Ver
-            </Link>
-          </header>
-          {d.routines.length === 0 && <Empty>Sin rutinas esenciales.</Empty>}
-          {d.routines.map((r: any) => (
-            <div key={r.id} style={{ marginBottom: 6 }}>
-              <div className="row small">
-                <span className="grow">{r.name}</span>
-                <span className="muted">
-                  {r.done}/{r.total}
-                </span>
+              <div>
+                <h3>{p.title}</h3>
+                <div className="muted small">{p.desc}</div>
               </div>
-              <Progress value={r.total ? (r.done / r.total) * 100 : 0} />
             </div>
           ))}
         </div>

@@ -119,7 +119,7 @@ function SortableRow({ t }: { t: Task }) {
 }
 
 /** Global priority list: drag to reorder, order persisted server-side. */
-export function PriorityList({ limit }: { limit?: number }) {
+export function PriorityList() {
   const qc = useQueryClient()
   const m = useApi()
   const { data = [] } = useQuery<Task[]>({ queryKey: ['priorities'], queryFn: () => api('/priorities') })
@@ -135,18 +135,16 @@ export function PriorityList({ limit }: { limit?: number }) {
     qc.setQueryData(['priorities'], next) // optimistic
     api('/priorities/reorder', 'POST', { ids: next.map((t) => t.id) }).catch(() => qc.invalidateQueries({ queryKey: ['priorities'] }))
   }
-  const shown = limit ? data.slice(0, limit) : data
   return (
     <div>
       {data.length === 0 && <Empty>Sin prioridades. Marca tareas con la bandera o añade una abajo.</Empty>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onEnd}>
         <SortableContext items={data.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {shown.map((t) => (
+          {data.map((t) => (
             <SortableRow key={t.id} t={t} />
           ))}
         </SortableContext>
       </DndContext>
-      {limit && data.length > limit && <div className="muted small">+{data.length - limit} más en Prioridades</div>}
       <form
         className="row"
         style={{ marginTop: 6 }}

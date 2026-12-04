@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Edit(**/.env)",
+      "Bash(*git commit*--no-verify*)",
+      "Bash(*git push*--force*)",
+      "Bash(*git push* -f*)",
+      "Bash(*git reset --hard*)",
+      "Bash(*prisma migrate reset*)",
+      "Bash(*prisma db push*--force-reset*)",
+      "Bash(*DROP DATABASE*)",
+      "Bash(*drop database*)",
+      "Bash(*DROP TABLE*)",
+      "Bash(*drop table*)",
+      "Bash(*TRUNCATE*)",
+      "Bash(*truncate table*)"
+    ]
+  }
+}

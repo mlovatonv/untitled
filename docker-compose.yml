@@ -1,0 +1,31 @@
+# App only, bound to localhost. Uses your existing local PostgreSQL by default.
+# Run:  docker compose up --build          (existing Postgres on the host)
+#       docker compose --profile db up --build   (also starts a throwaway Postgres on :5433)
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:3001:3001"   # never expose publicly
+    environment:
+      # From .env. Inside Docker, "localhost" is the container; use host.docker.internal for host Postgres.
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?set DOCKER_DATABASE_URL in .env}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      TZ: America/Lima
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  db:
+    profiles: ["db"]
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-untitled}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: untitled
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - untitled-db:/var/lib/postgresql/data
+
+volumes:
+  untitled-db:

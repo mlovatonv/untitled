@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Currency {
+  PEN
+  MXN
+  USD
+  USDC
+  USDT
+}
+enum AccountType {
+  CASH
+  BANK
+  EXCHANGE
+  WALLET
+  INVESTMENT
+  OTHER
+}
+enum YieldType {
+  APR
+  APY
+}
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  DONE
+}
+enum TxType {
+  INCOME
+  EXPENSE
+  FEE
+  TAX
+  YIELD
+  TRANSFER
+  CONVERSION
+  ADJUSTMENT
+}
+enum Frequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+enum HealthKind {
+  MEDICATION
+  SUPPLEMENT
+}
+enum ProjectStatus {
+  ACTIVE
+  DONE
+  ARCHIVED
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  sortOrder Int      @default(0)
+  goals     Goal[]
+  tasks     Task[]
+  projects  Project[]
+  items     InventoryItem[]
+  createdAt DateTime @default(now())
+}
+
+model Goal {
+  id              String     @id @default(cuid())
+  categoryId      String
+  category        Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  title           String
+  status          GoalStatus @default(ACTIVE)
+  progress        Int        @default(0) // 0..100, manual
+  deadline        DateTime?  @db.Date
+  estimatedBudget Decimal?   @db.Decimal(14, 2)
+  notes           String?
+  sortOrder       Int        @default(0)
+  tasks           Task[]
+  createdAt       DateTime   @default(now())
+
+  @@unique([categoryId, title])
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String        @unique
+  description String?
+  status      ProjectStatus @default(ACTIVE)
+  categoryId  String?
+  category    Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  columns     KanbanColumn[]
+  tasks       Task[]
+  createdAt   DateTime      @default(now())
+}
+
+model KanbanColumn {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  isDone    Boolean @default(false)
+  sortOrder Int     @default(0)
+  tasks     Task[]
+}
+
+// One table for every task: standalone, goal task, kanban card or subtask.
+// A task is in the global priority list iff priorityOrder is not null (never duplicated).
+model Task {
+  id            String        @id @default(cuid())
+  title         String
+  notes         String?
+  categoryId    String?
+  category      Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  goalId        String?
+  goal          Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  projectId     String?
+  project       Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  columnId      String?
+  column        KanbanColumn? @relation(fields: [columnId], references: [id], onDelete: SetNull)
+  columnOrder   Int           @default(0)
+  parentId      String?
+  parent        Task?         @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks      Task[]        @relation("Subtasks")
+  dueDate       DateTime?     @db.Date
+  estimatedCost Decimal?      @db.Decimal(14, 2)
+  priorityOrder Int?
+  completedAt   DateTime?
+  createdAt     DateTime      @default(now())
+
+  @@index([priorityOrder])
+  @@index([columnId])
+}
+
+model Account {
+  id          String      @id @default(cuid())
+  name        String
+  institution String?
+  type        AccountType
+  currency    Currency
+  balance     Decimal     @default(0) @db.Decimal(20, 8)
+  yieldRate   Decimal?    @db.Decimal(8, 5) // annual, e.g. 0.05 = 5%
+  yieldType   YieldType?
+  archived    Boolean     @default(false)
+  notes       String?
+  txs         Transaction[] @relation("TxAccount")
+  txsTo       Transaction[] @relation("TxToAccount")
+  createdAt   DateTime    @default(now())
+}
+
+model ExchangeRate {
+  currency  Currency @id
+  penPerUnit Decimal @db.Decimal(20, 8) // 1 unit of currency = X PEN
+  updatedOn DateTime @db.Date
+  note      String?
+}
+
+model IncomeSource {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  currency    Currency
+  grossAmount Decimal  @db.Decimal(14, 2) // projected monthly gross
+  deductionAmount Decimal @default(0) @db.Decimal(14, 2) // projected monthly deduction (same currency); net = gross - deduction
+  notes       String?
+  active      Boolean  @default(true)
+  txs         Transaction[]
+}
+
+model BudgetItem {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  monthlyAmount Decimal  @db.Decimal(14, 2) // PEN, budget not spending
+  sortOrder     Int      @default(0)
+  txs           Transaction[]
+}
+
+// amount is always positive except ADJUSTMENT (signed delta).
+// TRANSFER/CONVERSION move `amount` out of accountId and `toAmount` into toAccountId.
+model Transaction {
+  id             String        @id @default(cuid())
+  date           DateTime      @db.Date
+  type           TxType
+  accountId      String
+  account        Account       @relation("TxAccount", fields: [accountId], references: [id])
+  amount         Decimal       @db.Decimal(20, 8)
+  toAccountId    String?
+  toAccount      Account?      @relation("TxToAccount", fields: [toAccountId], references: [id])
+  toAmount       Decimal?      @db.Decimal(20, 8)
+  description    String?
+  budgetItemId   String?
+  budgetItem     BudgetItem?   @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+  incomeSourceId String?
+  incomeSource   IncomeSource? @relation(fields: [incomeSourceId], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+
+  @@index([date])
+}
+
+model NetWorthSnapshot {
+  date     DateTime @id @db.Date
+  totalPen Decimal  @db.Decimal(20, 2)
+  totalUsd Decimal  @db.Decimal(20, 2)
+}
+
+model Routine {
+  id        String      @id @default(cuid())
+  name      String      @unique
+  frequency Frequency
+  essential Boolean     @default(false)
+  sortOrder Int         @default(0)
+  items     RoutineItem[]
+}
+
+model RoutineItem {
+  id        String   @id @default(cuid())
+  routineId String
+  routine   Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  label     String
+  sortOrder Int      @default(0)
+  checks    RoutineCheck[]
+}
+
+// periodKey: daily 2026-12-04, weekly 2026-W49, monthly 2026-12
+model RoutineCheck {
+  itemId    String
+  item      RoutineItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  periodKey String
+  @@id([itemId, periodKey])
+}
+
+model WeeklyReview {
+  weekKey         String   @id
+  finance         String?
+  goals           String?
+  pending         String?
+  wellbeing       String?
+  nextPriorities  String?
+  updatedAt       DateTime @updatedAt
+}
+
+model InventoryItem {
+  id           String   @id @default(cuid())
+  name         String
+  categoryId   String?
+  category     Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  purchaseDate DateTime? @db.Date
+  notes        String?
+  maintenance  Maintenance[]
+}
+
+model Maintenance {
+  id       String        @id @default(cuid())
+  itemId   String
+  item     InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  date     DateTime      @db.Date
+  description String
+  cost     Decimal?      @db.Decimal(14, 2)
+  nextDate DateTime?     @db.Date
+}
+
+// Inventory only. Never store passwords, recovery codes or secrets.
+model DigitalAccount {
+  id             String    @id @default(cuid())
+  service        String
+  identifier     String?   // e.g. which email/username, not a secret
+  uniquePassword Boolean   @default(false)
+  twoFactor      Boolean   @default(false)
+  recoveryOk     Boolean   @default(false)
+  sessionsReview DateTime? @db.Date
+  notes          String?
+}
+
+model HealthItem {
+  id     String     @id @default(cuid())
+  name   String
+  kind   HealthKind
+  dose   String?
+  notes  String?
+  active Boolean    @default(true)
+}

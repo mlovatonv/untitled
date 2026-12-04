@@ -24,9 +24,10 @@ export default function App() {
     <div className="app">
       <nav className="sidebar">
         <div className="brand">untitled</div>
-        {nav.map(n => (
+        {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => 'nav' + (isActive ? ' active' : '')}>
-            <n.icon size={16} /><span>{n.label}</span>
+            <n.icon size={16} />
+            <span>{n.label}</span>
           </NavLink>
         ))}
       </nav>

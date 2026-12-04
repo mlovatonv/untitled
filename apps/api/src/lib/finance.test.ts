@@ -26,7 +26,7 @@ describe('finance', () => {
   })
   it('transfers do not touch income/expense, conversions use toAmount', () => {
     const d = txDeltas({ type: 'CONVERSION', accountId: 'u', amount: '100', toAccountId: 'p', toAmount: '370' })
-    expect(d.map(x => x.delta.toString())).toEqual(['-100', '370'])
+    expect(d.map((x) => x.delta.toString())).toEqual(['-100', '370'])
   })
   it('Lima dates', () => {
     expect(todayLima(new Date('2026-12-05T03:00:00Z'))).toBe('2026-12-04')

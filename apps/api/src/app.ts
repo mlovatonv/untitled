@@ -25,7 +25,11 @@ export function createApp() {
   const pw = process.env.APP_PASSWORD
   if (pw) {
     app.use((req, res, next) => {
-      const given = Buffer.from((req.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString().split(':').slice(1).join(':')
+      const given = Buffer.from((req.headers.authorization ?? '').replace(/^Basic /, ''), 'base64')
+        .toString()
+        .split(':')
+        .slice(1)
+        .join(':')
       if (given === pw) return next()
       res.setHeader('WWW-Authenticate', 'Basic realm="untitled"').status(401).end()
     })
@@ -36,13 +40,36 @@ export function createApp() {
   app.use('/api', dashboard, work, finance, life)
 
   // Full JSON export of every table (backup / portability).
-  app.get('/api/export', wrap(async (_q, res) => {
-    const tables = ['category', 'goal', 'project', 'kanbanColumn', 'task', 'account', 'exchangeRate', 'incomeSource', 'budgetItem', 'transaction', 'netWorthSnapshot', 'routine', 'routineItem', 'routineCheck', 'weeklyReview', 'inventoryItem', 'maintenance', 'digitalAccount', 'healthItem'] as const
-    const out: Record<string, unknown> = { exportedAt: new Date().toISOString() }
-    for (const t of tables) out[t] = await (prisma[t] as any).findMany()
-    res.setHeader('Content-Disposition', `attachment; filename="untitled-export-${todayLima()}.json"`)
-    res.json(out)
-  }))
+  app.get(
+    '/api/export',
+    wrap(async (_q, res) => {
+      const tables = [
+        'category',
+        'goal',
+        'project',
+        'kanbanColumn',
+        'task',
+        'account',
+        'exchangeRate',
+        'incomeSource',
+        'budgetItem',
+        'transaction',
+        'netWorthSnapshot',
+        'routine',
+        'routineItem',
+        'routineCheck',
+        'weeklyReview',
+        'inventoryItem',
+        'maintenance',
+        'digitalAccount',
+        'healthItem',
+      ] as const
+      const out: Record<string, unknown> = { exportedAt: new Date().toISOString() }
+      for (const t of tables) out[t] = await (prisma[t] as any).findMany()
+      res.setHeader('Content-Disposition', `attachment; filename="untitled-export-${todayLima()}.json"`)
+      res.json(out)
+    }),
+  )
 
   const webDist = resolve(dirname(fileURLToPath(import.meta.url)), '../../web/dist')
   if (existsSync(webDist)) {
